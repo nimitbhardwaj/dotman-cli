@@ -19,6 +19,7 @@
   <a href="#install">Install</a> ·
   <a href="#60-second-start">Quick start</a> ·
   <a href="#why-dotman">Why dotman</a> ·
+  <a href="#built-for-ai-agents">AI agents</a> ·
   <a href="docs/guide.md">Full guide</a>
 </p>
 
@@ -85,6 +86,33 @@ Already have a `~/.zshrc`? `dotman absorb zsh` moves it into the repo and links 
 | 🪝 **Hooks and doctor** | Pre/post-deploy shell hooks, plus `dotman doctor` to check that `nvim`, `tmux` & co. are actually installed. |
 | 🌍 **Git built in** | `dotman clone user/repo --init`, `dotman pull`, `dotman push`. Manage several repos with `dotman repo`. |
 | 🤖 **Agent-ready** | `dotman skill install` teaches Claude Code, Codex & friends to manage your dotfiles safely, dry-run first. |
+
+## Built for AI agents
+
+Ask Claude to *"add my tmux config to my dotfiles"* and let it do the work. dotman ships its own agent skill, so Claude Code, Codex and other agents know the config format, the commands and the safe way to use them.
+
+```bash
+dotman skill install                      # Claude Code: ~/.claude/skills/dotman/SKILL.md
+dotman skill install -d ~/.agents/skills  # Codex and other agents that read a skills dir
+dotman skill show                         # print it for any other agent
+```
+
+With the skill installed, your agent:
+
+- **Previews before it acts.** It runs `-n` / `--dry-run` and shows you the plan before any deploy, undeploy, absorb, rollback or clean, and asks before it pushes.
+- **Edits the source, not the symlink.** It changes files in your repo, never a rendered file in `$HOME` that the next deploy would overwrite.
+- **Finds the right repo first.** It checks `dotman repo show` and passes `-c` / `-r` instead of guessing.
+- **Knows the recipes.** Adopting an existing file, editing a template, and debugging with `status` → `diff` → `doctor`.
+
+dotman is also easy for an agent to drive on its own:
+
+| | |
+| --- | --- |
+| 📄 **Declarative** | Everything lives in two small YAML files an agent can read and edit. |
+| 🧪 **Dry-run everywhere** | Every command that touches your home directory can preview first. |
+| 🚦 **Exit codes, not vibes** | `diff` exits 1 on drift and failed deploys exit 1, so checks are scriptable. |
+| 🧯 **Loud failures** | An undefined template variable fails the deploy and names the variable. |
+| ⏪ **Safe to experiment** | `--force` backs up first, and `dotman rollback` undoes a whole deploy. |
 
 ## Commands
 
