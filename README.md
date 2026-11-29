@@ -146,6 +146,7 @@ packages:
 | `dotman repo add <name>`     | Register current directory as a repository     |
 | `dotman repo list`           | List all registered repositories               |
 | `dotman doctor [packages]`   | Check required executables are present         |
+| `dotman skill install`       | Install the dotman skill for AI agents         |
 
 ### Options
 
@@ -155,6 +156,19 @@ packages:
 - `--dry-run, -n` - Preview changes without applying them
 - `--force, -f` - Overwrite existing files (with backup)
 - Specific packages can be passed to commands for targeted operations
+
+## AI Agent Skill
+
+dotman ships a skill (`SKILL.md`) that teaches LLM agents how to use it safely.
+
+```bash
+dotman skill install                       # ~/.claude/skills/dotman/SKILL.md
+dotman skill install -d ~/.agents/skills   # shared agents dir
+dotman skill install -d .claude/skills     # this project only
+dotman skill show                          # print it, for agents without a skills dir
+```
+
+Re-run with `--force` after upgrading dotman to refresh an edited copy.
 
 ## File Absorption
 
