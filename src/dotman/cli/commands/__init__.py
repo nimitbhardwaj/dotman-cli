@@ -17,6 +17,7 @@ from dotman.cli.commands.repo import (
     set_default_repository,
     show_repository,
 )
+from dotman.cli.commands.skill import install_skill, show_skill
 from dotman.cli.commands.status import list_packages, status
 from dotman.cli.commands.watch import watch
 
@@ -39,8 +40,10 @@ __all__ = [
     "push",
     "remove_repository",
     "rollback",
+    "install_skill",
     "set_default_repository",
     "show_repository",
+    "show_skill",
     "status",
     "undeploy",
     "watch",

@@ -2,6 +2,7 @@
 
 import fnmatch
 import re
+import shutil
 from pathlib import Path
 from typing import Annotated
 
@@ -55,24 +56,8 @@ def _absorb_file(
     """Absorb a single file from target to source and create symlink."""
     if not dry_run:
         dest_file.parent.mkdir(parents=True, exist_ok=True)
-        target_file.rename(dest_file)
-        link_manager._create_symlink(dest_file, target_file)
-
-
-def _absorb_directory(
-    target_file: Path,
-    dest_file: Path,
-    link_manager: LinkManager,
-    dry_run: bool,
-) -> None:
-    """Absorb a directory from target to source and create symlink."""
-    if dest_file.exists():
-        if dest_file.is_dir():
-            return  # Skip if directory already exists (created for nested files)
-        # If it's a file (not directory), let it fail so user can investigate
-
-    if not dry_run:
-        dest_file.mkdir(parents=True, exist_ok=True)
+        # shutil.move, not rename: $HOME and the repo may be on different disks
+        shutil.move(target_file, dest_file)
         link_manager._create_symlink(dest_file, target_file)
 
 
@@ -124,16 +109,13 @@ def absorb_changes(
             target = Path(pkg_file.target).expanduser()
             absorb_ignore = pkg_file.absorb_ignore
 
-            if not source.exists():
-                console.print(
-                    f"[yellow]Source file '{source}' does not exist, skipping.[/yellow]"
-                )
-                continue
             if not target.exists():
                 console.print(
                     f"[yellow]Target file '{target}' does not exist, skipping.[/yellow]"
                 )
                 continue
+            if link_manager.is_template_file(source):
+                continue  # target is rendered output, the .j2 is the source of truth
 
             # First package wins: skip if this target was already processed
             if target in processed_targets:
@@ -171,7 +153,18 @@ def absorb_changes(
                             )
                         # Skip directories
                         # parent dirs are created when absorbing files
-                    except Exception as e:
+                    except OSError as e:
                         console.print(f"[red]Error absorbing file:[/red] {e}")
+            else:
+                should_skip, _ = _should_skip_file(target, absorb_ignore, source)
+                if should_skip:
+                    continue
+                try:
+                    _absorb_file(target, source, link_manager, dry_run)
+                    console.print(
+                        f"[yellow]Absorbed file:[/yellow] {target} -> {source}"
+                    )
+                except OSError as e:
+                    console.print(f"[red]Error absorbing file:[/red] {e}")
 
     console.print("[green]Absorb complete![/green]")

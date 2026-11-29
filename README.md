@@ -117,7 +117,8 @@ packages:
       - source: "config.conf"
         target: "~/.config.conf"
 
-      # Template file (rendered with variables, detected by .j2 extension)
+      # Template file (rendered with variables, detected by .j2 extension).
+      # Undefined variables fail the deploy; use {{ x | default('') }} for optional ones.
       - source: "template.conf.j2"
         target: "~/.rendered.conf"
 
@@ -132,7 +133,7 @@ packages:
 | ---------------------------- | ---------------------------------------------- |
 | `dotman init`                | Initialize dotman in current directory         |
 | `dotman deploy [packages]`   | Deploy dotfiles (create symlinks)              |
-| `dotman undeploy [packages]` | Remove deployed symlinks                       |
+| `dotman undeploy [packages]` | Remove symlinks and unedited rendered templates |
 | `dotman status [packages]`   | Show status of deployed dotfiles               |
 | `dotman diff [packages]`     | Diff deployed files against what deploy would write (exit 1 on drift) |
 | `dotman list`                | List all available packages                    |
@@ -146,6 +147,7 @@ packages:
 | `dotman repo add <name>`     | Register current directory as a repository     |
 | `dotman repo list`           | List all registered repositories               |
 | `dotman doctor [packages]`   | Check required executables are present         |
+| `dotman skill install`       | Install the dotman skill for AI agents         |
 
 ### Options
 
@@ -155,6 +157,19 @@ packages:
 - `--dry-run, -n` - Preview changes without applying them
 - `--force, -f` - Overwrite existing files (with backup)
 - Specific packages can be passed to commands for targeted operations
+
+## AI Agent Skill
+
+dotman ships a skill (`SKILL.md`) that teaches LLM agents how to use it safely.
+
+```bash
+dotman skill install                       # ~/.claude/skills/dotman/SKILL.md
+dotman skill install -d ~/.agents/skills   # shared agents dir
+dotman skill install -d .claude/skills     # this project only
+dotman skill show                          # print it, for agents without a skills dir
+```
+
+Re-run with `--force` after upgrading dotman to refresh an edited copy.
 
 ## File Absorption
 

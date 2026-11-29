@@ -96,10 +96,10 @@ class TestHookExecutor:
         executor = HookExecutor(dry_run=False)
         executor.execute_hooks(["echo first", "echo second"], "test_pkg", "pre_deploy")
 
-    def test_render_template(self):
+    def testrender_command(self):
         """Test template rendering with Jinja2."""
         executor = HookExecutor(dry_run=True)
-        result = executor._render_template(
+        result = executor.render_command(
             "echo {{greeting}} {{name}}",
             "test_pkg",
             {"greeting": "Hello", "name": "World"},
@@ -109,23 +109,23 @@ class TestHookExecutor:
         assert result == "echo Hello World"
 
     def test_render_template_no_match(self):
-        """Test template rendering with no matching variables uses Jinja2 defaults."""
+        """An undefined variable in a hook is an error, not an empty string."""
+        from dotman.core.exceptions import TemplateRenderError
+
         executor = HookExecutor(dry_run=True)
-        result = executor._render_template(
-            "echo {{unknown}}", "test_pkg", {}, None, None
-        )
-        assert result == "echo "
+        with pytest.raises(TemplateRenderError, match="unknown"):
+            executor.render_command("echo {{unknown}}", "test_pkg", {}, None, None)
 
     def test_render_template_none(self):
         """Test template rendering with None variables."""
         executor = HookExecutor(dry_run=True)
-        result = executor._render_template("echo test", "test_pkg", None, None, None)
+        result = executor.render_command("echo test", "test_pkg", None, None, None)
         assert result == "echo test"
 
     def test_render_template_with_package_name(self):
         """Test template rendering with package_name special variable."""
         executor = HookExecutor(dry_run=True)
-        result = executor._render_template(
+        result = executor.render_command(
             "echo {{package_name}}", "my_package", {}, None, None
         )
         assert result == "echo my_package"
@@ -133,7 +133,7 @@ class TestHookExecutor:
     def test_render_template_with_dotfiles_dir(self):
         """Test template rendering with dotfiles_dir special variable."""
         executor = HookExecutor(dry_run=True)
-        result = executor._render_template(
+        result = executor.render_command(
             "echo {{dotfiles_dir}}", "test_pkg", {}, Path("/home/user/dotfiles"), None
         )
         assert result == "echo /home/user/dotfiles"
@@ -141,7 +141,7 @@ class TestHookExecutor:
     def test_render_template_with_target_dir(self):
         """Test template rendering with target_dir special variable."""
         executor = HookExecutor(dry_run=True)
-        result = executor._render_template(
+        result = executor.render_command(
             "echo {{target_dir}}", "test_pkg", {}, None, Path("/home/user")
         )
         assert result == "echo /home/user"
@@ -149,7 +149,7 @@ class TestHookExecutor:
     def test_render_template_with_all_special_vars(self):
         """Test template rendering with all special variables."""
         executor = HookExecutor(dry_run=True)
-        result = executor._render_template(
+        result = executor.render_command(
             "Deploying {{package_name}} from {{dotfiles_dir}} to {{target_dir}}",
             "my_pkg",
             {},
@@ -161,7 +161,7 @@ class TestHookExecutor:
     def test_render_template_with_jinja2_filters(self):
         """Test that Jinja2 filters work in templates."""
         executor = HookExecutor(dry_run=True)
-        result = executor._render_template(
+        result = executor.render_command(
             "echo {{name|upper}}", "test_pkg", {"name": "hello"}, None, None
         )
         assert result == "echo HELLO"
@@ -169,7 +169,7 @@ class TestHookExecutor:
     def test_render_template_with_jinja2_conditionals(self):
         """Test that Jinja2 conditionals work in templates."""
         executor = HookExecutor(dry_run=True)
-        result = executor._render_template(
+        result = executor.render_command(
             "{% if debug %}debug mode{% else %}production{% endif %}",
             "test_pkg",
             {"debug": True},

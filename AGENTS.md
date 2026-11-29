@@ -242,7 +242,8 @@ dotman deploy --dry-run
   - `init.py`: `init` command
   - `pull.py`: `pull` command
   - `push.py`: `push` command
-  - `repo.py`: repo subcommands (`add`, `list`, `remove`, `set-default`, `show`)
+  - `repo.py`: repo subcommands (`add`, `list`, `remove`, `default`, `show`)
+  - `skill.py`: `skill install` / `skill show` (ships `src/dotman/skill/SKILL.md`)
   - `status.py`: `status` and `list_packages` commands
   - `watch.py`: `watch` command
 - `src/dotman/cli_utils.py`: Typer app definition (`app`, `repo_app`), shared utilities (`console`, `get_config`, `get_repository_option`)

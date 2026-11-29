@@ -54,7 +54,7 @@ class HookExecutor:
             return
 
         try:
-            expanded_command = self._render_template(
+            expanded_command = self.render_command(
                 command,
                 package_name,
                 variables,
@@ -109,7 +109,7 @@ class HookExecutor:
                 target_dir,
             )
 
-    def _render_template(
+    def render_command(
         self,
         command: str,
         package_name: str,
