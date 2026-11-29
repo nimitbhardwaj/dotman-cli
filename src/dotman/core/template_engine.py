@@ -7,7 +7,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from jinja2 import Environment, FileSystemLoader, TemplateError, UndefinedError
+from jinja2 import (
+    Environment,
+    FileSystemLoader,
+    StrictUndefined,
+    TemplateError,
+    UndefinedError,
+)
 
 from dotman.core.exceptions import TemplateRenderError
 
@@ -80,11 +86,13 @@ class TemplateEngine:
                     loader=FileSystemLoader(str(self.template_dir)),
                     keep_trailing_newline=True,
                     autoescape=False,
+                    undefined=StrictUndefined,
                 )
             else:
                 self._env = Environment(
                     keep_trailing_newline=True,
                     autoescape=False,
+                    undefined=StrictUndefined,
                 )
         return self._env
 

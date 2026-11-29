@@ -11,6 +11,7 @@ from dotman.core.exceptions import (
     DotmanError,
     HookExecutionError,
     MissingDependencyError,
+    TemplateRenderError,
 )
 from dotman.core.link_manager import LinkManager, LinkStatus
 from dotman.core.template_engine import TemplateEngine
@@ -97,34 +98,40 @@ def deploy(
         console.print(f"\n[bold]Deploying package: {pkg_name}[/bold]")
         variables = config.get_merged_variables(pkg_name)
 
-        skip_package = False
-        if pkg.hooks.pre_deploy:
-            for hook_cmd in pkg.hooks.pre_deploy:
-                if dry_run:
-                    console.print(
-                        f"  [cyan]Would run pre-deploy hook:[/cyan] {hook_cmd}"
-                    )
-                else:
-                    console.print(f"  [cyan]Running pre-deploy hook:[/cyan] {hook_cmd}")
-                    try:
-                        hook_executor.execute_hook(
-                            hook_cmd,
-                            pkg_name,
-                            "pre_deploy",
-                            variables,
-                            config.dotfiles_dir,
-                            None,
-                        )
-                    except HookExecutionError as e:
-                        console.print(f"  [red]Hook failed:[/red] {e}")
-                        console.print(
-                            f"  [yellow]Skipping package '{pkg_name}'...[/yellow]"
-                        )
-                        skip_package = True
-                        failed = True
-                        break
+        target_dir = (
+            Path(pkg.files[0].target).expanduser().parent if pkg.files else None
+        )
 
-        if skip_package:
+        def run_hooks(commands: list[str], hook_type: str) -> bool:
+            """Run hooks for this package; return False on the first failure."""
+            label = hook_type.replace("_", "-")
+            for hook_cmd in commands:
+                try:
+                    rendered = hook_executor.render_command(
+                        hook_cmd, pkg_name, variables, config.dotfiles_dir, target_dir
+                    )
+                    if dry_run:
+                        console.print(
+                            f"  [cyan]Would run {label} hook:[/cyan] {rendered}"
+                        )
+                        continue
+                    console.print(f"  [cyan]Running {label} hook:[/cyan] {rendered}")
+                    hook_executor.execute_hook(
+                        hook_cmd,
+                        pkg_name,
+                        hook_type,
+                        variables,
+                        config.dotfiles_dir,
+                        target_dir,
+                    )
+                except (HookExecutionError, TemplateRenderError) as e:
+                    console.print(f"  [red]Hook failed:[/red] {e}")
+                    return False
+            return True
+
+        if not run_hooks(pkg.hooks.pre_deploy, "pre_deploy"):
+            console.print(f"  [yellow]Skipping package '{pkg_name}'...[/yellow]")
+            failed = True
             continue
 
         for file_mapping in pkg.files:
@@ -166,35 +173,8 @@ def deploy(
                     )
                 )
 
-        if pkg.hooks.post_deploy:
-            target_dir = None
-            if pkg.files:
-                first_target = Path(pkg.files[0].target).expanduser()
-                target_dir = first_target.parent
-
-            for hook_cmd in pkg.hooks.post_deploy:
-                rendered_cmd = hook_executor._render_template(
-                    hook_cmd, pkg_name, variables, config.dotfiles_dir, target_dir
-                )
-                if dry_run:
-                    console.print(
-                        f"  [cyan]Would run post-deploy hook:[/cyan] {rendered_cmd}"
-                    )
-                else:
-                    console.print(
-                        f"  [cyan]Running post-deploy hook:[/cyan] {rendered_cmd}"
-                    )
-                    try:
-                        hook_executor.execute_hook(
-                            hook_cmd,
-                            pkg_name,
-                            "post_deploy",
-                            variables,
-                            config.dotfiles_dir,
-                            target_dir,
-                        )
-                    except HookExecutionError as e:
-                        console.print(f"  [yellow]Hook warning:[/yellow] {e}")
+        # post-deploy failures only warn: the files are already in place
+        run_hooks(pkg.hooks.post_deploy, "post_deploy")
 
     if deployed_files and not dry_run:
         history_manager.add_deployment(
@@ -261,6 +241,7 @@ def undeploy(
         return
 
     link_manager = LinkManager(config.backup_dir)
+    template_engine = TemplateEngine(config.dotfiles_dir)
 
     if dry_run:
         console.print("[cyan]Dry run mode - no changes will be made[/cyan]")
@@ -277,7 +258,13 @@ def undeploy(
             source = config.dotfiles_dir / file_mapping.source
             target = Path(file_mapping.target).expanduser()
 
-            results = link_manager.remove_link(source, target, dry_run)
+            results = link_manager.remove_link(
+                source,
+                target,
+                dry_run,
+                template_engine,
+                config.get_merged_variables(pkg_name),
+            )
 
             for result in results:
                 if result.status == LinkStatus.NOT_DEPLOYED:

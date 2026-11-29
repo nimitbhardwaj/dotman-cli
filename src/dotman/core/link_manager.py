@@ -318,23 +318,35 @@ class LinkManager:
         return backup_path
 
     def remove_link(
-        self, source: Path, target: Path, dry_run: bool = False
+        self,
+        source: Path,
+        target: Path,
+        dry_run: bool = False,
+        template_engine: "TemplateEngine | None" = None,
+        variables: dict[str, Any] | None = None,
     ) -> list[LinkResult]:
-        """Remove symlinks.
+        """Remove symlinks, and rendered template files that are unmodified.
 
         If source is a directory, recursively removes all individual file symlinks.
+        Rendered templates are only removed when a template_engine is given.
         """
         source = source.expanduser().resolve()
         target = target.expanduser()
+        args = (dry_run, template_engine, variables)
 
         # If source is a directory, recursively remove individual file links
         if source.is_dir():
-            return self._remove_links_recursive(source, target, dry_run)
+            return self._remove_links_recursive(source, target, *args)
 
-        return [self._remove_single_link(source, target, dry_run)]
+        return [self._remove_single_link(source, target, *args)]
 
     def _remove_links_recursive(
-        self, source_dir: Path, target_dir: Path, dry_run: bool = False
+        self,
+        source_dir: Path,
+        target_dir: Path,
+        dry_run: bool = False,
+        template_engine: "TemplateEngine | None" = None,
+        variables: dict[str, Any] | None = None,
     ) -> list[LinkResult]:
         """Recursively remove symlinks for all files in a directory."""
         results = []
@@ -343,16 +355,42 @@ class LinkManager:
             if source_file.is_file():
                 target_file = self.derive_target(source_file, source_dir, target_dir)
 
-                result = self._remove_single_link(source_file, target_file, dry_run)
+                result = self._remove_single_link(
+                    source_file, target_file, dry_run, template_engine, variables
+                )
                 results.append(result)
 
         return results
 
     def _remove_single_link(
-        self, source: Path, target: Path, dry_run: bool = False
+        self,
+        source: Path,
+        target: Path,
+        dry_run: bool = False,
+        template_engine: "TemplateEngine | None" = None,
+        variables: dict[str, Any] | None = None,
     ) -> LinkResult:
-        """Remove a single symlink."""
-        status = self.get_link_status(source, target)
+        """Remove a single symlink or unmodified rendered template."""
+        status = self.get_link_status(source, target, template_engine, variables)
+
+        if template_engine and self.is_template_file(source):
+            if status == LinkStatus.MODIFIED:
+                return LinkResult(
+                    source=source,
+                    target=target,
+                    status=LinkStatus.CONFLICT,
+                    message=f"Rendered file was edited, keeping it: {target}",
+                )
+            if status == LinkStatus.SYNCED:
+                if not dry_run:
+                    target.unlink()
+                verb = "Would remove" if dry_run else "Removed"
+                return LinkResult(
+                    source=source,
+                    target=target,
+                    status=LinkStatus.NOT_DEPLOYED,
+                    message=f"{verb} rendered file: {target}",
+                )
 
         if status == LinkStatus.NOT_DEPLOYED:
             return LinkResult(

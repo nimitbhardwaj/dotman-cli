@@ -117,7 +117,8 @@ packages:
       - source: "config.conf"
         target: "~/.config.conf"
 
-      # Template file (rendered with variables, detected by .j2 extension)
+      # Template file (rendered with variables, detected by .j2 extension).
+      # Undefined variables fail the deploy; use {{ x | default('') }} for optional ones.
       - source: "template.conf.j2"
         target: "~/.rendered.conf"
 
@@ -132,7 +133,7 @@ packages:
 | ---------------------------- | ---------------------------------------------- |
 | `dotman init`                | Initialize dotman in current directory         |
 | `dotman deploy [packages]`   | Deploy dotfiles (create symlinks)              |
-| `dotman undeploy [packages]` | Remove deployed symlinks                       |
+| `dotman undeploy [packages]` | Remove symlinks and unedited rendered templates |
 | `dotman status [packages]`   | Show status of deployed dotfiles               |
 | `dotman diff [packages]`     | Diff deployed files against what deploy would write (exit 1 on drift) |
 | `dotman list`                | List all available packages                    |

@@ -62,7 +62,6 @@ class GlobalSettings(BaseModel):
     """Global settings from global.yaml."""
 
     backup_dir: str = ".dotman/backups"
-    template_suffix: str = ".j2"
 
 
 class GlobalConfig(BaseModel):
@@ -209,9 +208,26 @@ class Config:
         """Load the global configuration."""
         try:
             data = self._load_with_includes(self.config_path)
-            return GlobalConfig(**data)
+            config = GlobalConfig(**data)
         except ConfigNotFoundError:
             return GlobalConfig()
+        self._apply_file_overrides(config)
+        return config
+
+    def _apply_file_overrides(self, config: GlobalConfig) -> None:
+        """Apply local.yaml file_overrides to matching file mappings in place.
+
+        A key matches a mapping whose source is exactly the key, or whose
+        source file name is the key (e.g. `bash_profile` for `bash/bash_profile`).
+        """
+        overrides = self.local_config.file_overrides
+        for pkg in config.packages.values():
+            for i, mapping in enumerate(pkg.files):
+                override = overrides.get(mapping.source) or overrides.get(
+                    Path(mapping.source).name
+                )
+                if override:
+                    pkg.files[i] = FileMapping(**{**mapping.model_dump(), **override})
 
     def _load_local_config(self) -> LocalConfig:
         """Load the local configuration."""
@@ -446,7 +462,6 @@ class Config:
             default_global = {
                 "settings": {
                     "backup_dir": ".dotman/backups",
-                    "template_suffix": ".j2",
                 },
                 "variables": {},
                 "packages": {},

@@ -181,15 +181,14 @@ class TestStringRendering:
 
         assert result == "apple,banana,cherry,"
 
-    def test_render_missing_variable_renders_empty(self):
-        """Test rendering with missing variable renders empty string by default."""
+    def test_render_missing_variable_raises(self):
+        """A typo'd variable must fail loudly, not render as empty."""
         engine = TemplateEngine()
-        content = "Hello {{ name }}!"
-        variables = {}  # Missing 'name'
-
-        # Jinja2 renders missing variables as empty strings by default
-        result = engine.render_string(content, variables)
-        assert result == "Hello !"
+        with pytest.raises(TemplateRenderError, match="name"):
+            engine.render_string("Hello {{ name }}!", {})
+        # `is defined` / default() still allow optional variables
+        assert engine.render_string("{{ x | default('d') }}", {}) == "d"
+        assert engine.render_string("{% if x is defined %}y{% endif %}", {}) == ""
 
     def test_render_syntax_error_raises_error(self):
         """Test rendering with syntax error raises error."""

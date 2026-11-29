@@ -163,7 +163,6 @@ class TestGlobalConfig:
         """Test GlobalConfig default values."""
         config = GlobalConfig()
         assert config.settings.backup_dir == ".dotman/backups"
-        assert config.settings.template_suffix == ".j2"
         assert config.variables == {}
         assert config.packages == {}
 
@@ -174,11 +173,9 @@ class TestGlobalConfig:
         config = GlobalConfig(
             settings=GlobalSettings(
                 backup_dir="custom/backups",
-                template_suffix=".template",
             )
         )
         assert config.settings.backup_dir == "custom/backups"
-        assert config.settings.template_suffix == ".template"
 
 
 class TestLocalConfig:
@@ -805,7 +802,6 @@ class TestConfigPaths:
         settings = config.settings
 
         assert settings.backup_dir == ".dotman/backups"
-        assert settings.template_suffix == ".j2"
 
 
 class TestConfigTopologicalSort:

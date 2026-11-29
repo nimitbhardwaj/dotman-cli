@@ -61,6 +61,9 @@ packages:
 ```yaml
 packages: [git, nvim]          # only these deploy by default
 variables: {theme: onedark}    # overrides config.yaml variables
+file_overrides:                # per-machine change to a mapping
+  gitconfig.j2:                # key: mapping source, or its file name
+    target: ~/.gitconfig-work
 ```
 
 Variable precedence (last wins): global `variables` < local `variables` <
@@ -73,7 +76,7 @@ package `variables`.
 | Preview a deploy | `dotman deploy -n [pkg...]` |
 | Deploy | `dotman deploy [pkg...]` |
 | Replace existing real files (backs them up) | `dotman deploy -f [pkg...]` |
-| Remove symlinks | `dotman undeploy [pkg...]` |
+| Remove symlinks + unedited rendered files | `dotman undeploy [pkg...]` |
 | Per-file state | `dotman status [pkg...]` |
 | Content drift (exit 1 if any) | `dotman diff [pkg...]` |
 | Packages + enabled + deps | `dotman list` |
@@ -91,17 +94,17 @@ source.
 
 ## Workflows
 
-**Add an existing file (e.g. `~/.zshrc`) to dotfiles**
-
-`absorb` only works on directory targets, so for a single file do it by hand:
+**Add an existing file or directory (e.g. `~/.zshrc`) to dotfiles**
 
 ```bash
-cd "$REPO"; mkdir -p zsh && cp ~/.zshrc zsh/zshrc
-# add package `zsh` with source zsh/zshrc, target ~/.zshrc to config.yaml
-# add `zsh` to local.yaml packages
-dotman deploy -n zsh && dotman deploy -f zsh   # -f backs up the original
-dotman status zsh                               # expect Linked
+# 1. config.yaml: package `zsh` with source zsh/zshrc, target ~/.zshrc
+# 2. local.yaml: add `zsh` to packages
+dotman absorb --dry-run zsh   # shows what moves into the repo
+dotman absorb zsh             # moves the file into the repo, symlinks it back
+dotman status zsh             # expect Linked
 ```
+
+`absorb` never overwrites an existing repo file and skips `.j2` sources.
 
 **Change a templated file**: edit the `.j2` source in the repo, never the
 rendered target. Then `dotman diff pkg` and `dotman deploy pkg`.
@@ -123,11 +126,9 @@ rendered target. Then `dotman diff pkg` and `dotman deploy pkg`.
 5. Output is Rich tables meant for humans; there is no `--json`. Use exit codes
    (`diff` exits 1 on drift, failed deploys exit 1) for scripting.
 
-## Known gaps (current version)
+## Templates
 
-- Undefined template variables render as empty strings, no error. Check
-  rendered output after adding variables.
-- `undeploy` removes symlinks only; rendered template files stay. Use
-  `dotman rollback` or delete them by hand.
-- `file_overrides` in local.yaml is parsed but has no effect.
-- `settings.template_suffix` is ignored; templates are always `.j2`.
+Undefined variables are an error (deploy fails, names the variable). For
+optional values use `{{ x | default('') }}` or `{% if x is defined %}`.
+Hooks are rendered the same way and also get `package_name`, `dotfiles_dir`,
+and `target_dir` (parent of the package's first target).
